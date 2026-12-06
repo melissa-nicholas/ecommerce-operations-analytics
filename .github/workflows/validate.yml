@@ -14,3 +14,5 @@ jobs:
       - run: python analysis/operations.py
       - run: python -m compileall streamlit_apps
 
+      - run: |
+          python -c "from streamlit.testing.v1 import AppTest; app = AppTest.from_file('streamlit_apps/operations_dashboard.py').run(timeout=60); assert not app.exception, app.exception"
