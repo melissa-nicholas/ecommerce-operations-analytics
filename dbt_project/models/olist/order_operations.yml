@@ -1,0 +1,15 @@
+version: 2
+models:
+  - name: fct_order_operations
+    description: One row per order with items; reviews aggregated before joining.
+    columns:
+      - name: order_id
+        data_tests:
+          - unique
+          - not_null
+      - name: purchased
+        data_tests:
+          - not_null
+      - name: item_count
+        data_tests:
+          - not_null
