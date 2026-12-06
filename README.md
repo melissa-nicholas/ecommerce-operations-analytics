@@ -1,125 +1,77 @@
-# Customer Lifecycle Analytics and Dimensional Modeling
+# E-commerce Operations & Customer Experience Analytics
 
-Two case studies connecting dimensional modeling, customer lifecycle metrics, and statistical analysis using public datasets. The project uses dbt and DuckDB for transformation, with Python for exploratory analysis and predictive modeling.
+An end-to-end analytics engineering case study using the public [Olist Brazilian e-commerce dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce). The project connects dimensional modeling, applied statistics and operational benchmarking to two questions: how delivery reliability relates to customer satisfaction, and which orders have unusually high freight costs.
 
----
+## Findings
 
-## Project 1: Customer Personality Churn Analysis
+### Delivery reliability and customer experience
 
-Using the [Customer Personality dataset](https://www.kaggle.com/datasets/imakash3011/customer-personality-analysis) to:
+Among 83,112 delivered orders with reviews, poor review rates rise from 9.4% for early deliveries to 67.6% for deliveries 4–7 days late and 80.8% for deliveries 8–14 days late. Poor reviews are defined as an average order review score of 2 or below.
 
-- Define an inactivity-based churn proxy using a recency threshold (not observed subscription cancellations)
-- Analyze churn trends by demographic groups (age, income, education)
-- Perform cohort analysis and retention breakdowns
+A logistic regression adjusts for order value, freight, item count, promised delivery time, product category, customer state and purchase month. Robust 95% confidence intervals:
 
-### Notebooks
+| Delivery timing | Adjusted odds ratio | 95% CI |
+|---|---:|---:|
+| Early | 1 (reference) | — |
+| On time | 1.65 | 1.36–1.99 |
+| 1–3 days late | 5.21 | 4.65–5.83 |
+| 4–7 days late | 21.65 | 19.31–24.26 |
+| 8–14 days late | 42.93 | 37.25–49.48 |
+| 15+ days late | 35.72 | 31.01–41.14 |
 
-| Notebook | Description |
-|----------|-------------|
-| `01_explore_customer_data.ipynb` | Explore demographics, income, and education groupings |
-| `02_churn_flag_and_retention.ipynb` | Engineer churn flag and analyze retention by segment |
+These observational associations are not causal estimates. Review selection, unmeasured confounding and repeated customers may affect inference. The results motivate investigating proactive interventions for delayed orders.
 
-### Streamlit Churn Dashboard Preview
+### Freight benchmarking
 
-A simple interactive dashboard built with Streamlit to visualize churn by:
+A histogram gradient boosting model estimates order-level freight in BRL using product dimensions, weight, merchandise value, item and seller counts, category and geography. No review or actual delivery outcomes enter the model. Historical catalog attributes are assumed available at order time; the dataset does not provide versioned catalog snapshots.
 
-- Age group
-- Income group
-- Education level
-- Family size
+| Metric | Result |
+|---|---:|
+| Training median baseline MAE | R$11.48 |
+| Model MAE | R$6.74 |
+| Test R² | 0.601 |
+| MAE improvement | 41.3% |
+| Test orders | 19,947 |
 
-File: `streamlit_apps/churn_dashboard.py`  
-Preview:
+Train on 2017 orders, calibrate on Jan–Mar 2018 and test on Apr–Jun 2018. The 95th percentile of calibration residuals establishes a fixed R$14.90 excess freight threshold. 8.43% of test orders are flagged, versus approximately 5% in calibration. This may indicate changing cost distributions or model error; flags are review candidates, not evidence of overcharging.
 
-(Original dashboard screenshot omitted pending refreshed validation.)
+## Architecture
 
----
-
-## Project 2: Olist E-Commerce Analytics
-
-Using the [Olist dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) to:
-
-- Build a star schema using `dbt` models (`stg_`, `dim_`, `fct_`, `int_`)
-- Analyze orders, revenue, freight costs, and customer behavior
-- Evaluate a forward-looking 90-day customer value model
-
-### Notebooks
-
-| Notebook | Description |
-|----------|-------------|
-| `03_olist_cltv_modeling.ipynb` | Evaluate a chronological customer value regression using `fct_orders` |
-
-### Forward-looking customer value (90 days)
-
-Predict merchandise order value in BRL over the next 90 days for customers observed before each cutoff. Features use only earlier orders; customers without subsequent orders receive a zero target. Train at October 1, 2017 and evaluate at April 1, 2018, with non-overlapping target windows. Compare linear regression against a constant training-mean baseline using MAE, RMSE and R². This is not lifetime profit or audited revenue. Repeat customers can appear at both cutoffs, reflecting prediction for an existing customer base. Results from the clean CI build:
-
-| Model | MAE (BRL) | RMSE (BRL) | R² |
-|---|---:|---:|---:|
-| Training mean baseline | 2.06 | 16.32 | -0.0003 |
-| Linear regression | 1.92 | 16.33 | -0.0021 |
-
-Training: 26,458 customers; test: 63,881 customers. Only 0.68% of test customers purchased in the subsequent 90 days. Regression marginally improves MAE but does not beat the baseline on RMSE or R². The sparse outcome suggests exploring a two-stage purchase probability and conditional spending model, but predictive utility has not been demonstrated.
-
-The original retrospective regression used order count and average order value from the same period as total spending, creating target leakage. The chronological evaluation replaces that approach rather than presenting its inflated R² as forecasting performance.
-
----
-
-## Tech Stack
-
-| Layer          | Tool                  |
-|----------------|------------------------|
-| Modeling       | dbt + DuckDB          |
-| Analysis       | Jupyter, Pandas       |
-| ML             | scikit-learn          |
-| Visualization  | Matplotlib, Streamlit |
-
----
-
-## Project Structure
-
-```
-ecommerce-subscription-analytics/
-├── analysis/
-│   ├── 01_explore_customer_data.ipynb
-│   ├── 02_churn_flag_and_retention.ipynb
-│   └── 03_olist_cltv_modeling.ipynb
-├── dbt_project/
-│   └── models/
-│       ├── personality/
-│       └── olist/
-├── outputs/
-│   └── actual_vs_predicted_lr.png
-├── screenshots/
-│   └── churn_dashboard_preview.png
-├── streamlit_apps/
-│   └── churn_dashboard.py
-├── requirements.txt
-├── README.md
+```mermaid
+flowchart LR
+  A[Public CSV seeds] --> B[dbt staging]
+  B --> C[Dimensions and facts]
+  C --> D[fct_order_operations]
+  D --> E[Statistical analysis]
+  D --> F[Freight benchmark]
+  E --> G[Streamlit dashboard]
+  F --> G
 ```
 
----
+The operational fact has one row per order with items. Item and review aggregations precede joins to prevent fanout. dbt tests validate order grain and required fields. DuckDB provides local reproducibility; GitHub Actions builds the warehouse and runs the analysis.
 
-## How to Run
+## Run locally
 
-The large Olist geolocation CSV is intentionally excluded from Git. Geolocation staging is disabled by default; to enable it, download `olist_geolocation_dataset.csv` from the linked Olist dataset into `dbt_project/seeds/olist/` and run `dbt build --profiles-dir . --vars '{include_geolocation: true}'` from `dbt_project`. The customer value analysis does not require this seed.
+Python 3.11 recommended.
 
 ```bash
 git clone https://github.com/melissa-nicholas/ecommerce-subscription-analytics.git
 cd ecommerce-subscription-analytics
-
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-
 cd dbt_project
 dbt build --profiles-dir .
 cd ..
-python analysis/customer_value.py
-streamlit run streamlit_apps/churn_dashboard.py
+python analysis/operations.py
+streamlit run streamlit_apps/operations_dashboard.py
 ```
 
----
+The large geolocation CSV is optional. To enable its staging model, download it into dbt_project/seeds/olist/ and run dbt build with --vars '{include_geolocation: true}' from dbt_project.
 
+## Earlier explorations
+
+The separate [Customer Personality dataset](https://www.kaggle.com/datasets/imakash3011/customer-personality-analysis) supports an exploratory inactivity proxy dashboard, not observed subscription churn. The operational screening script records alternative modeling directions; forward customer value prediction did not outperform a simple baseline on RMSE and was not pursued.
 
 ## Author
 
