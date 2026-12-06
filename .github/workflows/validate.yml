@@ -1,4 +1,4 @@
-name: Lifecycle validation
+name: Operations validation
 on: [push, pull_request]
 jobs:
   validate:
@@ -11,7 +11,6 @@ jobs:
       - run: pip install -r requirements.txt
       - run: dbt build --profiles-dir .
         working-directory: dbt_project
-      - run: python analysis/customer_value.py
+      - run: python analysis/operations.py
       - run: python -m compileall streamlit_apps
 
-      - run: python analysis/explore_operations.py
