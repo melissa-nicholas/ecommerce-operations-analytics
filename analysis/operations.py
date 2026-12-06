@@ -1,5 +1,6 @@
 """Reproducible operational analysis; outputs are generated locally."""
 from pathlib import Path
+import json
 import duckdb
 import numpy as np
 import pandas as pd
@@ -68,15 +69,17 @@ def freight(df):
           "model MAE:",mean_absolute_error(test.freight_value,test.expected_freight),
           "R2:",r2_score(test.freight_value,test.expected_freight))
     print("Calibration residual threshold:",threshold,"test flagged share:",test.flag.mean())
-    return test, threshold
+    metrics = {"threshold": threshold, "baseline_mae": float(mean_absolute_error(test.freight_value, baseline)), "mae": float(mean_absolute_error(test.freight_value,test.expected_freight)), "r2": float(r2_score(test.freight_value,test.expected_freight))}
+    return test, metrics
 
 def main():
     df = load()
     assert df.order_id.is_unique
     summary, effects = satisfaction(df)
-    test, threshold = freight(df)
+    test, metrics = freight(df)
     out = ROOT / "outputs" / "operations"
     out.mkdir(parents=True, exist_ok=True)
+    (out / "freight_metrics.json").write_text(json.dumps(metrics, indent=2))
     summary.to_csv(out / "review_summary.csv")
     effects.to_csv(out / "review_adjusted.csv")
     test[["order_id","purchased","category","customer_state","freight_value","expected_freight","excess_freight","flag"]].to_csv(out / "freight_benchmark.csv", index=False)
