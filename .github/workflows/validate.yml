@@ -13,3 +13,5 @@ jobs:
         working-directory: dbt_project
       - run: python analysis/customer_value.py
       - run: python -m compileall streamlit_apps
+
+      - run: python analysis/explore_operations.py
