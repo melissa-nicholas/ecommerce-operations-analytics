@@ -35,6 +35,18 @@ A histogram gradient boosting model estimates order-level freight in BRL using p
 
 Train on 2017 orders, calibrate on Jan–Mar 2018 and test on Apr–Jun 2018. The 95th percentile of calibration residuals establishes a fixed R$14.90 excess freight threshold. 8.43% of test orders are flagged, versus approximately 5% in calibration. This may indicate changing cost distributions or model error; flags are review candidates, not evidence of overcharging.
 
+## Dashboard
+
+### Delivery and customer satisfaction
+
+![Delivery satisfaction dashboard](https://github.com/user-attachments/assets/c38f428f-c2d5-445f-8137-8aae4727a692)
+
+### Freight benchmarking and operational review
+
+![Freight diagnostics](https://github.com/user-attachments/assets/4cab53e2-139d-43d4-9e5c-1856da3c3c38)
+
+![Regional flag rates and review queue](https://github.com/user-attachments/assets/d572d182-a682-482a-b797-70dea6032f79)
+
 ## Architecture
 
 ```mermaid
